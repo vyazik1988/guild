@@ -497,7 +497,10 @@ td.cal-w,th.cal-w{font-family:var(--f-num);font-size:11px;color:#1f5f9e;font-wei
 @media (prefers-reduced-motion:reduce){#hall .ratEyes,#hall .ratHead{animation:none}}
 .jr-edb{flex:0 0 auto;background:none;border:none;color:#9b8a6a;font-size:16px;line-height:1;padding:2px 4px;cursor:pointer}.jr-edb:hover{color:#1f5f9e}
 .jr-it.on{background:rgba(31,95,158,.05)}
-.jr-ed{display:flex;flex-direction:column;gap:6px;margin-top:8px}.jr-ed .row{display:flex;gap:10px}.jr-ed label.f{flex:0 1 110px}
+.jr-cm{margin-top:4px;font-size:12.5px}
+.jr-mv{flex:0 0 auto;display:flex;flex-direction:column;gap:1px}.jr-mv button{background:none;border:none;color:#9b8a6a;font-size:10px;line-height:1;padding:2px 4px;cursor:pointer}.jr-mv button:hover:not(:disabled){color:#1f5f9e}.jr-mv button:disabled{opacity:.25;cursor:default}
+.jr-ed>label.f{flex:none}.jr-ed textarea{width:100%;box-sizing:border-box}.jr-ed .je-date{max-width:220px}
+.jr-ed{display:flex;flex-direction:column;gap:6px;margin-top:8px}.jr-ed .row{display:flex;gap:10px}.jr-ed .row label.f{flex:0 1 110px}
 .ck-jd{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:middle}
 .ck-arr{width:26px;height:26px;padding:0;border:1px solid #b9a57c;border-radius:4px;background:#fffaf0;color:#1f5f9e;font-size:18px;line-height:1;font-weight:700;cursor:pointer}
 .ck-arr:hover:not(:disabled){border-color:#1f5f9e;background:#fff}.ck-arr:disabled{opacity:.35;cursor:default}
@@ -2083,11 +2086,19 @@ function bindBook(book){
     const jno=book.querySelector("#je-no");if(jno)jno.onclick=()=>{s._jedit=null;renderBookSpread(false)};
     const jok=book.querySelector("#je-ok");if(jok)jok.onclick=()=>{const k=+jok.dataset.k,l=ents();if(!l[k]){s._jedit=null;renderBookSpread(false);return}
       const h=Math.max(0,parseInt(book.querySelector("#je-h").value,10)||0),m=Math.max(0,parseInt(book.querySelector("#je-m").value,10)||0),mn=h*60+m;
-      const en=Object.assign({},l[k]);if(mn)en.min=mn;else delete en.min;l[k]=en;s._jedit=null;commit(l,mn?"Время обновлено: "+fmtLong(mn).replace(/^~ /,"")+".":"Время у действия убрано.")};
+      const en=Object.assign({},l[k]);if(mn)en.min=mn;else delete en.min;
+      const cm=(book.querySelector("#je-c").value||"").trim();if(cm)en.cm=cm;else delete en.cm;
+      const nd=book.querySelector("#je-d").value||date;
+      if(nd!==date){if(nd>today()||nd<GUILD_OPEN){toast("Можно выбрать день с "+ru(GUILD_OPEN)+" по сегодня.");return}
+        l.splice(k,1);const tl=entriesOf(daily.find(d=>d.id===nd)).slice(),was=reports().some(d=>d.id===nd);tl.push(en);s._jedit=null;
+        saveEntries(nd,tl).then(()=>commit(l,"Действие перенесено на "+ru(nd)+"."+(!was?" +"+DAILY_XP+" XP за тот день":""))).catch(fail);return}
+      l[k]=en;s._jedit=null;commit(l,"Действие обновлено.")};
+    book.querySelectorAll("[data-jmv]").forEach(b=>b.onclick=()=>{const nl=jrMove(ents(),+b.dataset.jmv,+b.dataset.dir);if(nl)commit(nl,b.dataset.dir<0?"Действие поднято выше.":"Действие опущено ниже.")});
     ["#je-h","#je-m"].forEach(id=>{const i=book.querySelector(id);if(i)i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();jok&&jok.click()}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();jno&&jno.click()}}});
     const qs=book.querySelector("#jr-q"),is=book.querySelector("#jr-i"),iw=book.querySelector("#jr-iw"),ok=book.querySelector("#jr-ok");
     if(qs)qs.onchange=()=>{const q=quests.find(x=>x.id===qs.value);ok.disabled=!q;const lk=loggedKeys(),its=q?freeItems(q,lk):[],whole=q&&!lk.has(q.id+"|");
       iw.hidden=!its.length;is.innerHTML=(whole?'<option value="">Весь заказ целиком</option>':'')+its.map(o=>'<option value="'+o.k+'">'+(o.it.d?"✓ ":"")+esc(o.it.t)+'</option>').join("");if(is.onchange)is.onchange();else fillT(null)};
+    const getCm=()=>{const c=book.querySelector("#jr-c");return c?(c.value||"").trim():""},withCm=en=>{const c=getCm();if(c)en.cm=c;return en};
     const hh=book.querySelector("#jr-h"),mm=book.querySelector("#jr-m"),getMin=()=>hh?Math.max(0,(parseInt(hh.value,10)||0)*60+(parseInt(mm.value,10)||0)):0;
     const fillT=m=>{if(!hh)return;hh.value=m?Math.floor(m/60):0;mm.value=m?m%60:0};
     const wq=book.querySelector("#jw-q"),wi=book.querySelector("#jw-i"),wiw=book.querySelector("#jw-iw"),wok=book.querySelector("#jw-ok");
@@ -2095,15 +2106,15 @@ function bindBook(book){
       wiw.hidden=!its.length;wi.innerHTML='<option value="">Над заказом в целом</option>'+its.map(o=>'<option value="'+o.k+'">'+esc(o.it.t)+'</option>').join("");if(its.length)wi.value=String(its[0].k)};
     if(wok)wok.onclick=()=>{const q=quests.find(x=>x.id===wq.value);if(!q)return;const mn=getMin();if(!mn){toast("Укажи, сколько времени ушло на работу.");hh&&hh.focus();return}
       const k=wi&&!wiw.hidden&&wi.value!==""?+wi.value:null,it=k==null?null:clean(q.items||[])[k];
-      const en={t:"quest",qid:q.id,i:"w"+Date.now(),title:q.title,wip:true,min:mn};if(it){en.wi=k;en.item=it.t}
+      const en={t:"quest",qid:q.id,i:"w"+Date.now(),title:q.title,wip:true,min:mn};if(it){en.wi=k;en.item=it.t}withCm(en);
       const l=ents();l.push(en);commit(l,"Работа записана в журнал: "+fmtLong(mn).replace(/^~ /,"")+".")};
     if(is)is.onchange=()=>{const q=quests.find(x=>x.id===qs.value),it=q&&is.value!==""?clean(q.items||[])[+is.value]:null;fillT(it&&it.min)};
     if(ok)ok.onclick=()=>{
       if(qs){const q=quests.find(x=>x.id===qs.value);if(!q)return;const k=is.value===""?null:+is.value,it=k==null?null:clean(q.items||[])[k];
         const en={t:"quest",qid:q.id,i:k,title:q.title};if(it)en.item=it.t;else if(q.status==="done")en.done=true;const mn=getMin();if(mn)en.min=mn;
         const l=ents();if(loggedKeys().has(en.qid+"|"+(k??""))){toast("Это уже отмечено в журнале.");return}
-        l.push(en);commit(l,"Действие добавлено в журнал.")}
-      else{const t=(book.querySelector("#jr-t").value||"").trim();if(!t){toast("Напиши, что именно сделано.");return}const l=ents(),en={t:"other",text:t},mn=getMin();if(mn)en.min=mn;l.push(en);commit(l,"Действие добавлено в журнал.")}
+        l.push(withCm(en));commit(l,"Действие добавлено в журнал.")}
+      else{const t=(book.querySelector("#jr-t").value||"").trim();if(!t){toast("Напиши, что именно сделано.");return}const l=ents(),en={t:"other",text:t},mn=getMin();if(mn)en.min=mn;l.push(withCm(en));commit(l,"Действие добавлено в журнал.")}
     };
   }
   const aex=book.querySelector("#ae-extra");if(aex)bindAeExtra(aex);
@@ -2140,9 +2151,11 @@ function entryLine(en){
   if(en.t==="quest")return en.item?"- "+en.item+" (заказ «"+en.title+"»"+(en.min?", "+fmtLong(en.min):"")+")":"- "+(en.done?"Выполнен заказ":"Работа над заказом")+" «"+en.title+"»"+(en.min?" ("+fmtLong(en.min)+")":"");
   return "- "+en.text+(en.min?" ("+fmtLong(en.min)+")":"");
 }
+function entryLineCm(en){return entryLine(en)+(en.cm?"\n  Комментарий: "+en.cm.replace(/\s*\n\s*/g," "):"")}
 async function saveEntries(date,entries){
-  await db.doc("daily/"+date).set({date,entries,text:entries.map(entryLine).join("\n"),by:me?.id||null,at:new Date().toISOString()});
+  await db.doc("daily/"+date).set({date,entries,text:entries.map(entryLineCm).join("\n"),by:me?.id||null,at:new Date().toISOString()});
 }
+const JR_CM='<label class="f">Комментарий<textarea id="jr-c" rows="2" maxlength="1000" placeholder="Необязательно: подробности, мысли, что осталось"></textarea></label>';
 const JR_TIME='<div class="jr-time"><span class="small muted">Примерное время работы</span><div class="row"><label class="f">Часы<input type="number" id="jr-h" min="0" max="999" value="0" inputmode="numeric"></label><label class="f">Минуты<input type="number" id="jr-m" min="0" max="59" step="5" value="0" inputmode="numeric"></label></div></div>';
 function loggedKeys(){const k=new Set();daily.forEach(d=>entriesOf(d).forEach(x=>{if(x.t==="quest"&&x.qid&&!x.cnt&&!x.wip)k.add(x.qid+"|"+(x.i??""))}));return k}
 function freeItems(q,lk){return (q.kind==="checklist"?clean(q.items||[]):[]).map((it,k)=>({it,k})).filter(o=>!lk.has(q.id+"|"+o.k))}
@@ -2194,9 +2207,23 @@ function calendarSpread(sid){
     '<div class="bk-nav"><button class="bk-link" data-turn="'+back+'">← К дню '+ruShort(back)+'</button><span></span></div>';
   return{left,right};
 }
+/* journal list: entries of one quest are shown together (its "quest" line on top, the pieces under it) */
+function jrKind(en){return en.t!=="quest"?"o":en.wip?"w":en.cnt?"c":en.item?"i":"q"}
+function jrGroups(ents){const groups=[],byQ=new Map();
+  ents.forEach((en,k)=>{const k2=jrKind(en),head=k2==="q"||(k2==="w"&&!en.item);
+    if(en.t==="quest"&&en.qid){let g=byQ.get(en.qid);if(!g){g={q:en.qid,head:[],kids:[]};byQ.set(en.qid,g);groups.push(g)}(head?g.head:g.kids).push([en,k])}else groups.push({head:[[en,k]],kids:[]})});
+  return groups}
+/* move entry k one step (dir -1 up / +1 down) in the order the list shows; returns the new list or null if it cannot move */
+function jrMove(ents,k,dir){const G=jrGroups(ents);
+  for(let gi=0;gi<G.length;gi++){const g=G[gi];for(const sec of [g.head,g.kids]){const p=sec.findIndex(x=>x[1]===k);if(p<0)continue;
+    if(sec[p+dir]){const t=sec[p];sec[p]=sec[p+dir];sec[p+dir]=t}
+    else if(sec===g.kids&&g.head.length)return null;
+    else{if(!G[gi+dir])return null;G[gi]=G[gi+dir];G[gi+dir]=g}
+    return G.flatMap(x=>x.head.concat(x.kids)).map(x=>x[0])}}
+  return null}
 function journalRight(sid,e,edit){
   const ents=entriesOf(e),st=stage&&stage._jadd||null,ql=questLogged();
-  const kindOf=en=>en.t!=="quest"?"o":en.wip?"w":en.cnt?"c":en.item?"i":"q",isHead=en=>{const k=kindOf(en);return k==="q"||(k==="w"&&!en.item)};
+  const kindOf=jrKind;
   const li=(en,k,child)=>{
     const kd=kindOf(en),own=entryMin(en,ql),tot=+en.min||0;
     let main,sub="";
@@ -2209,14 +2236,17 @@ function journalRight(sid,e,edit){
     else{sub=(!child&&kd!=="o"?"Заказ «"+esc(en.title)+"»":"");if(tot)sub+=(sub?" · ":"")+(kd==="i"&&own!==tot?"всего "+fmtH(tot)+(own?", за этот день +"+fmtH(own):", время учтено в работе раньше"):fmtH(tot))}
     const tag={o:"Другое",c:"Прогресс",i:"Пункт",q:"Задание",w:"В процессе"}[kd];
     const ed=edit&&stage&&stage._jedit===k,m=en.min||0;
+    const up=edit&&!ed&&jrMove(ents,k,-1),dn=edit&&!ed&&jrMove(ents,k,1);
     return '<li class="jr-it k-'+kd+(child?' sub':'')+(ed?' on':'')+'"><span class="jr-tag t-'+kd+'">'+tag+'</span><div class="jr-tx"><b>'+esc(main)+'</b>'+(sub?'<i>'+sub+'</i>':'')+
+      (en.cm&&!ed?'<div class="anote jr-cm">'+esc(en.cm)+'</div>':'')+
       (ed?'<div class="jr-ed"><span class="small muted">'+(kd==="q"&&en.done?"Всего времени на заказ":kd==="i"?"Всего времени на пункт":"Примерное время работы")+'</span><div class="row"><label class="f">Часы<input type="number" id="je-h" min="0" max="999" value="'+Math.floor(m/60)+'" inputmode="numeric"></label><label class="f">Минуты<input type="number" id="je-m" min="0" max="59" step="5" value="'+(m%60)+'" inputmode="numeric"></label></div>'+
+        '<label class="f">Комментарий<textarea id="je-c" rows="2" maxlength="1000" placeholder="Необязательно: подробности, мысли, что осталось">'+esc(en.cm||"")+'</textarea></label>'+
+        '<label class="f je-date">День<input type="date" id="je-d" value="'+sid+'" min="'+GUILD_OPEN+'" max="'+today()+'"></label>'+
         '<div class="bk-acts"><button class="btn pri" id="je-ok" data-k="'+k+'">Сохранить</button><button class="bk-link" id="je-no">Отмена</button></div></div>':'')+'</div>'+
-      (edit&&!ed?'<button class="jr-edb" data-jedit="'+k+'" title="Изменить время" aria-label="Изменить время">✎</button><button class="jr-del" data-jdel="'+k+'" title="Убрать действие" aria-label="Убрать действие">×</button>':'')+'</li>';
+      (edit&&!ed?'<span class="jr-mv"><button data-jmv="'+k+'" data-dir="-1" title="Поднять" aria-label="Поднять выше"'+(up?'':' disabled')+'>▲</button><button data-jmv="'+k+'" data-dir="1" title="Опустить" aria-label="Опустить ниже"'+(dn?'':' disabled')+'>▼</button></span>'+
+        '<button class="jr-edb" data-jedit="'+k+'" title="Править: время, комментарий, день" aria-label="Править действие">✎</button><button class="jr-del" data-jdel="'+k+'" title="Убрать действие" aria-label="Убрать действие">×</button>':'')+'</li>';
   };
-  /* group the pieces of one quest under its "quest" line when that line is on this day */
-  const groups=[],byQ=new Map();
-  ents.forEach((en,k)=>{if(en.t==="quest"&&en.qid){let g=byQ.get(en.qid);if(!g){g={q:en.qid,head:[],kids:[]};byQ.set(en.qid,g);groups.push(g)}(isHead(en)?g.head:g.kids).push([en,k])}else groups.push({head:[[en,k]],kids:[]})});
+  const groups=jrGroups(ents);
   const list=groups.map(g=>g.head.map(([en,k])=>li(en,k,false)).join("")+g.kids.map(([en,k])=>li(en,k,g.head.length>0)).join("")).join("");
   const total=e?dayMin(e,ql):0;
   let h=(ents.length?'<div class="jr-total"><span>Отработано за день</span><b>'+fmtH(total)+'</b></div>':'')+
@@ -2230,7 +2260,7 @@ function journalRight(sid,e,edit){
     const opt=q=>'<option value="'+q.id+'">'+esc(q.title)+(q.status==="active"||q.status==="review"?" · в работе":"")+'</option>';
     h+='<div class="jr-box"><div class="jr-cap">Задание</div>'+(act.length||dn.length?
       '<label class="f">Заказ<select id="jr-q"><option value="">- выбери заказ -</option>'+(act.length?'<optgroup label="На доске и в работе">'+act.map(opt).join("")+'</optgroup>':'')+(dn.length?'<optgroup label="Выполненные">'+dn.map(opt).join("")+'</optgroup>':'')+'</select></label>'+
-      '<label class="f" id="jr-iw" hidden>Что именно<select id="jr-i"></select></label>'+JR_TIME+
+      '<label class="f" id="jr-iw" hidden>Что именно<select id="jr-i"></select></label>'+JR_TIME+JR_CM+
       '<div class="bk-acts"><button class="btn pri" id="jr-ok" disabled>Добавить</button><button class="bk-link" data-jmode="">Отмена</button></div>'
       :'<p class="muted small">Нет заказов, которые ещё не отмечены в журнале.</p><div class="bk-acts"><button class="bk-link" data-jmode="">Назад</button></div>')+'</div>';
   }else if(st==="wip"){
@@ -2238,10 +2268,10 @@ function journalRight(sid,e,edit){
     h+='<div class="jr-box"><div class="jr-cap">Работа в процессе</div>'+(act.length?
       '<p class="small muted" style="margin:0">Запишется только время: пункт не отметится, заказ не сдастся. Работу над одним и тем же можно записывать в разные дни.</p>'+
       '<label class="f">Заказ<select id="jw-q"><option value="">- выбери заказ -</option>'+act.map(q=>'<option value="'+q.id+'">'+esc(q.title)+(q.status==="active"?" · в работе":"")+'</option>').join("")+'</select></label>'+
-      '<label class="f" id="jw-iw" hidden>Над чем работал<select id="jw-i"></select></label>'+JR_TIME+
+      '<label class="f" id="jw-iw" hidden>Над чем работал<select id="jw-i"></select></label>'+JR_TIME+JR_CM+
       '<div class="bk-acts"><button class="btn pri" id="jw-ok" disabled>Записать работу</button><button class="bk-link" data-jmode="">Отмена</button></div>'
       :'<p class="muted small">Нет незаконченных заказов.</p><div class="bk-acts"><button class="bk-link" data-jmode="">Назад</button></div>')+'</div>';
-  }else h+='<div class="jr-box"><div class="jr-cap">Другое</div><textarea id="jr-t" rows="3" placeholder="Что конкретно сделано"></textarea>'+JR_TIME+'<div class="bk-acts"><button class="btn pri" id="jr-ok">Добавить</button><button class="bk-link" data-jmode="">Отмена</button></div></div>';
+  }else h+='<div class="jr-box"><div class="jr-cap">Другое</div><textarea id="jr-t" rows="3" placeholder="Что конкретно сделано"></textarea>'+JR_TIME+JR_CM+'<div class="bk-acts"><button class="btn pri" id="jr-ok">Добавить</button><button class="bk-link" data-jmode="">Отмена</button></div></div>';
   return h;
 }
 const SPREADS={
